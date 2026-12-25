@@ -45,7 +45,7 @@ Confirmed on firmware 4.0.7, over the RFCOMM service `0cf12d31-fac3-4553-bd80-d6
 | `02 8b` | Set preset: 1 and 2 are the spatial modes, 0 is without spatial audio |
 | `02 8f` | Sent by the speaker when its spatial button changes the preset |
 | `02 88` | Set equalizer: preset `fe` (custom), a 2-byte big-endian mask with one bit for each band, then 3 bytes for each band in the mask |
-| `0e 0e`, `0e 0d` | Read and set the light color, as red, green, blue |
+| `0e 0e`, `0e 0d` | Read and set the light color, as red, green, blue. In a sound mode, a new color is acknowledged but ignored; the speaker accepts one only while its equalizer is on, then keeps it |
 
 Each equalizer band is a gain followed by two filter bytes. A gain of 120 is 0 dB. The scale of 0.1 dB for each step matches other soundcore devices, but has not been measured here. The filter bytes are sent back unchanged. A wrong mask writes shifted values into the bands, so always send a full, valid set.
 

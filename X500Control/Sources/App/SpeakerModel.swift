@@ -34,6 +34,7 @@ final class SpeakerModel {
     @ObservationIgnored private let output = AudioOutput()
     @ObservationIgnored private var refreshTimer: Timer?
     @ObservationIgnored private var settle: DispatchWorkItem?
+    @ObservationIgnored private var lightDetour: DispatchWorkItem?
     /// True while edits are on their way, so older replies don't make controls jump back.
     @ObservationIgnored private var isWriting = false
 
@@ -84,7 +85,27 @@ final class SpeakerModel {
     func setLight(_ color: LightColor) {
         guard phase == .connected else { return }
         remember(color, for: activePreset)
+        guard let mode = soundMode, mode != .custom else { return show(color) }
+        // Wait for a drag on the colour wheel to pause, because each detour is briefly audible.
+        light = color
+        isWriting = true
+        settle?.cancel()
+        lightDetour?.cancel()
+        let work = DispatchWorkItem { [weak self] in MainActor.assumeIsolated { self?.takeLightDetour() } }
+        lightDetour = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35, execute: work)
+    }
+
+    /// In a sound mode the speaker acknowledges a new colour but ignores it. It accepts one only
+    /// while its equalizer is on, and keeps it afterwards, so this goes there and back.
+    private func takeLightDetour() {
+        guard let color = light, let mode = soundMode else { return }
+        if mode != .custom {
+            guard let equalizer else { return show(color) }
+            write(.setEqualizer, equalizer.writeBody)
+        }
         show(color)
+        if mode != .custom { write(.setSoundMode, [mode.rawValue]) }
     }
 
     private func show(_ color: LightColor) {
@@ -111,6 +132,7 @@ final class SpeakerModel {
     /// Applies a preset's equalizer together with its light.
     func apply(_ preset: EqualizerPreset) {
         guard phase == .connected, equalizer != nil else { return }
+        lightDetour?.cancel()
         setGains(preset.gains)
         if let color = preset.light { show(color) }
     }
@@ -167,6 +189,7 @@ final class SpeakerModel {
             equalizer = nil
             light = nil
             settle?.cancel()
+            lightDetour?.cancel()
             isWriting = false
         }
     }
