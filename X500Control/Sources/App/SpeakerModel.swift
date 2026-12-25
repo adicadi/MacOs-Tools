@@ -46,7 +46,6 @@ final class SpeakerModel {
     @ObservationIgnored private var savesChanges = true
     @ObservationIgnored private let link = SpeakerLink()
     @ObservationIgnored private let output = AudioOutput()
-    @ObservationIgnored private var refreshTimer: Timer?
     @ObservationIgnored private var settle: DispatchWorkItem?
     /// True while edits are on their way, so older replies don't make controls jump back.
     @ObservationIgnored private var isWriting = false
@@ -71,15 +70,14 @@ final class SpeakerModel {
         }
         output.onChange = { [weak self] state in MainActor.assumeIsolated { self?.audio = state } }
         link.start()
-        refreshTimer = Timer.scheduledTimer(withTimeInterval: 300, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated { self?.refresh() }
-        }
     }
 
     func stop() { link.stop() }
     func connect() { link.connect() }
     func makeDefaultOutput() { output.makeDefault() }
 
+    /// Reads everything again. Don't call this on a timer: the speaker counts each request as use,
+    /// so it would never reach its automatic power-off.
     func refresh() {
         link.request(.status)
         link.request(.charging)
