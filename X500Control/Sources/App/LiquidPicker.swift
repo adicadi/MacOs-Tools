@@ -79,9 +79,9 @@ struct LiquidPicker<Item: Identifiable, Label: View>: View {
             }
             .shadow(color: .black.opacity(0.35), radius: 4, y: 2)
             .scaleEffect(dragged != nil && !reduceMotion ? 1.07 : 1)
-            .animation(motion(leads: !movesRight)) { $0.padding(.leading, left) }
-            .animation(motion(leads: movesRight)) { $0.padding(.trailing, size.width - left - cell.width) }
-            .animation(motion(leads: true)) { $0.padding(.top, top).padding(.bottom, size.height - top - cell.height) }
+            .animation(motion(leads: !movesRight)) { $0.modifier(Inset(edge: .leading, amount: left)) }
+            .animation(motion(leads: movesRight)) { $0.modifier(Inset(edge: .trailing, amount: size.width - left - cell.width)) }
+            .animation(motion(leads: true)) { $0.modifier(Inset(edge: .top, amount: top)).modifier(Inset(edge: .bottom, amount: size.height - top - cell.height)) }
             .allowsHitTesting(false)
     }
 
@@ -118,4 +118,18 @@ struct LiquidPicker<Item: Identifiable, Label: View>: View {
                 if index != selected { onSelect(items[index]) }
             }
     }
+}
+
+/// Padding that moves frame by frame, so opposite edges can follow different springs.
+/// Plain `padding` ignores an animation scoped to it.
+private struct Inset: ViewModifier, Animatable {
+    let edge: Edge.Set
+    var amount: CGFloat
+
+    var animatableData: CGFloat {
+        get { amount }
+        set { amount = newValue }
+    }
+
+    func body(content: Content) -> some View { content.padding(edge, amount) }
 }
