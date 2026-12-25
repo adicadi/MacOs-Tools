@@ -9,7 +9,7 @@ enum SelfCheck {
         model.start()
         while Date().timeIntervalSince(started) < 25 {
             RunLoop.main.run(until: Date().addingTimeInterval(0.1))
-            if let status = model.status, model.light != nil, model.audio.isAvailable {
+            if let status = model.status, model.hasLight, model.audio.isAvailable {
                 RunLoop.main.run(until: Date().addingTimeInterval(0.5))
                 print("connected in \(String(format: "%.1f", Date().timeIntervalSince(started)))s to \(model.name)")
                 print("battery \(model.batteryLevel ?? -1)/\(SpeakerStatus.batterySteps), charging \(model.isCharging), firmware \(status.firmware), volume step \(status.volumeStep), sound mode \(model.soundMode.map { "\($0)" } ?? "unknown")")

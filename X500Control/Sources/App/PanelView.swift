@@ -25,7 +25,7 @@ struct PanelView: View {
                 Group {
                     if model.audio.isAvailable { OutputSection(model: model) }
                     SoundModeSection(model: model)
-                    if isLightOpen, model.light != nil {
+                    if isLightOpen, model.hasLight {
                         LightSection(model: model).transition(.opacity)
                     } else if model.equalizer != nil {
                         EqualizerSection(model: model).transition(.opacity)
@@ -67,13 +67,13 @@ struct PanelView: View {
             .menuIndicator(.hidden)
             .accessibilityLabel("More")
             Spacer()
-            if model.phase == .connected, let light = model.light {
+            if model.phase == .connected, model.hasLight {
                 Button {
                     Haptics.tap()
                     withAnimation(motion) { isLightOpen.toggle() }
                 } label: {
                     Image(systemName: isLightOpen ? "slider.vertical.3" : "lightbulb.fill")
-                        .foregroundStyle(isLightOpen ? .white : light.swiftUI)
+                        .foregroundStyle(isLightOpen ? .white : model.light?.swiftUI ?? .white)
                         .contentTransition(.symbolEffect(.replace))
                         .frame(width: 18, height: 18)
                 }

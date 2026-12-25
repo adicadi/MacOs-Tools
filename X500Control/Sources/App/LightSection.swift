@@ -42,7 +42,9 @@ struct LightSection: View {
 
     private var caption: String {
         if let preset = model.activePreset { return "Saved with your \(preset.name) equalizer. They switch together." }
-        return "Changes the light on your speaker."
+        guard let mode = model.soundMode, mode != .custom else { return "Changes the light on your speaker." }
+        if model.light == nil { return "The speaker doesn't share this color. Pick one for \(mode.title)." }
+        return "\(mode.title) has its own light."
     }
 
     private static let swatches: [(name: String, color: LightColor)] = [

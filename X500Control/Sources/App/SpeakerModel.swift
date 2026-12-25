@@ -13,7 +13,20 @@ final class SpeakerModel {
 
     /// The speaker's equalizer gains, or nil when its layout isn't one we can safely write.
     private(set) var equalizer: SpeakerEqualizer?
-    private(set) var light: LightColor?
+    /// The light the speaker reports. It belongs to the equalizer, whatever mode is on.
+    private var equalizerLight: LightColor?
+    /// Each sound mode has its own light, which the speaker never reports. These are the ones set
+    /// here, by mode. A change made in the soundcore app can't be seen.
+    private var modeLights: [String: LightColor] {
+        didSet { if savesChanges { UserDefaults.standard.set(try? JSONEncoder().encode(modeLights), forKey: Self.modeLightsKey) } }
+    }
+
+    /// The light for what is on now, or nil when it isn't known.
+    var light: LightColor? {
+        guard let soundMode else { return nil }
+        return soundMode == .custom ? equalizerLight : modeLights["\(soundMode)"]
+    }
+    var hasLight: Bool { equalizerLight != nil }
     var gains: [Double] { equalizer?.gains ?? Equalizer.flat }
 
     /// Lights chosen for the built-in presets, by name.
@@ -28,19 +41,21 @@ final class SpeakerModel {
     }
 
     private static let lightsKey = "equalizer.lights"
+    private static let modeLightsKey = "mode.lights"
     private static let presetsKey = "equalizer.presets"
     @ObservationIgnored private var savesChanges = true
     @ObservationIgnored private let link = SpeakerLink()
     @ObservationIgnored private let output = AudioOutput()
     @ObservationIgnored private var refreshTimer: Timer?
     @ObservationIgnored private var settle: DispatchWorkItem?
-    @ObservationIgnored private var lightDetour: DispatchWorkItem?
     /// True while edits are on their way, so older replies don't make controls jump back.
     @ObservationIgnored private var isWriting = false
 
     init() {
         let lights = UserDefaults.standard.data(forKey: Self.lightsKey)
         builtInLights = lights.flatMap { try? JSONDecoder().decode([String: LightColor].self, from: $0) } ?? [:]
+        let modes = UserDefaults.standard.data(forKey: Self.modeLightsKey)
+        modeLights = modes.flatMap { try? JSONDecoder().decode([String: LightColor].self, from: $0) } ?? [:]
         let presets = UserDefaults.standard.data(forKey: Self.presetsKey)
         customPresets = presets.flatMap { try? JSONDecoder().decode([EqualizerPreset].self, from: $0) } ?? []
     }
@@ -85,31 +100,13 @@ final class SpeakerModel {
     func setLight(_ color: LightColor) {
         guard phase == .connected else { return }
         remember(color, for: activePreset)
-        guard let mode = soundMode, mode != .custom else { return show(color) }
-        // Wait for a drag on the colour wheel to pause, because each detour is briefly audible.
-        light = color
-        isWriting = true
-        settle?.cancel()
-        lightDetour?.cancel()
-        let work = DispatchWorkItem { [weak self] in MainActor.assumeIsolated { self?.takeLightDetour() } }
-        lightDetour = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35, execute: work)
-    }
-
-    /// In a sound mode the speaker acknowledges a new colour but ignores it. It accepts one only
-    /// while its equalizer is on, and keeps it afterwards, so this goes there and back.
-    private func takeLightDetour() {
-        guard let color = light, let mode = soundMode else { return }
-        if mode != .custom {
-            guard let equalizer else { return show(color) }
-            write(.setEqualizer, equalizer.writeBody)
-        }
         show(color)
-        if mode != .custom { write(.setSoundMode, [mode.rawValue]) }
     }
 
+    /// The speaker gives a new colour to whatever is on: the equalizer or the current sound mode.
     private func show(_ color: LightColor) {
-        light = color
+        guard let soundMode else { return }
+        if soundMode == .custom { equalizerLight = color } else { modeLights["\(soundMode)"] = color }
         write(.setLight, color.bytes)
     }
 
@@ -132,7 +129,6 @@ final class SpeakerModel {
     /// Applies a preset's equalizer together with its light.
     func apply(_ preset: EqualizerPreset) {
         guard phase == .connected, equalizer != nil else { return }
-        lightDetour?.cancel()
         setGains(preset.gains)
         if let color = preset.light { show(color) }
     }
@@ -187,9 +183,8 @@ final class SpeakerModel {
             isCharging = false
             soundMode = nil
             equalizer = nil
-            light = nil
+            equalizerLight = nil
             settle?.cancel()
-            lightDetour?.cancel()
             isWriting = false
         }
     }
@@ -208,7 +203,7 @@ final class SpeakerModel {
         case .soundModeChanged:
             if let mode = packet.body.first.flatMap(SoundMode.init), !isWriting { soundMode = mode }
         case .light:
-            if let color = LightColor(body: packet.body), !isWriting { light = color }
+            if let color = LightColor(body: packet.body), !isWriting { equalizerLight = color }
         case .charging:
             if let flag = packet.body.first { isCharging = flag == 1 }
         default:
@@ -234,7 +229,8 @@ final class SpeakerModel {
             model.batteryLevel = battery
             model.soundMode = mode
             model.equalizer = model.status?.equalizer
-            model.light = light
+            model.equalizerLight = light
+            model.modeLights = ["signature": light, "dynamic": light]
             model.audio = .init(isAvailable: true, isDefault: true, isPlaying: playing, volume: 0.42, sampleRate: 44100)
         }
         return model
