@@ -5,40 +5,53 @@ import SwiftUI
 typealias ViewState = SwiftUI.State
 
 enum Theme {
-    /// Selected and filled controls. The speaker's light is the only colour in the panel.
-    static let fill = Color(white: 0.95)
-    static let warning = Color(red: 1.0, green: 0.74, blue: 0.35)
-    static let background = LinearGradient(
-        colors: [Color(red: 0.125, green: 0.125, blue: 0.135), Color(red: 0.07, green: 0.07, blue: 0.078)],
-        startPoint: .top, endPoint: .bottom)
-    static let secondaryText = Color.white.opacity(0.66)
+    static let warning = Color.orange
     static let spring = Animation.spring(response: 0.45, dampingFraction: 0.72)
 }
 
-struct Card: ViewModifier {
-    func body(content: Content) -> some View {
-        content
-            .padding(12)
-            .background(.white.opacity(0.055), in: .rect(cornerRadius: 14))
-            .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(.white.opacity(0.07)))
+/// A section's title, with its current value or action on the right.
+struct SectionHeader<Trailing: View>: View {
+    private let title: String
+    private let trailing: Trailing
+
+    init(_ title: String, @ViewBuilder trailing: () -> Trailing) {
+        self.title = title
+        self.trailing = trailing()
+    }
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Text(title).font(.system(size: 13, weight: .semibold))
+            Spacer()
+            trailing
+        }
+        .frame(height: 22)
     }
 }
 
-struct PressableStyle: ButtonStyle {
-    var isProminent = false
+/// Native Liquid Glass, or a plain solid shape when Reduce Transparency is on. The system would
+/// otherwise draw dark opaque glass, which hides what is under it.
+private struct LiquidGlass<Outline: InsettableShape>: ViewModifier {
+    let glass: Glass
+    let solid: Color
+    let outline: Outline
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.system(size: 11, weight: .semibold))
-            .padding(.horizontal, 11)
-            .padding(.vertical, 6)
-            .foregroundStyle(isProminent ? Color.black : .white)
-            .background(isProminent ? AnyShapeStyle(Theme.fill) : AnyShapeStyle(.white.opacity(0.07)), in: .capsule)
-            .glassEffect(isProminent ? .identity : .regular.interactive(), in: .capsule)
-            .contentShape(.capsule)
-            .scaleEffect(configuration.isPressed ? 0.93 : 1)
-            .animation(Theme.spring, value: configuration.isPressed)
+    func body(content: Content) -> some View {
+        if reduceTransparency {
+            content.background(solid, in: outline)
+        } else {
+            content.glassEffect(glass, in: outline)
+        }
     }
+}
+
+extension View {
+    func liquidGlass(_ glass: Glass, solid: Color, in outline: some InsettableShape) -> some View {
+        modifier(LiquidGlass(glass: glass, solid: solid, outline: outline))
+    }
+
+    func detailStyle() -> some View { font(.system(size: 11)).foregroundStyle(.secondary) }
 }
 
 /// Reports whether the hosting window is actually on screen, so animations can stop when it isn't.
@@ -59,6 +72,8 @@ struct WindowVisibility: NSViewRepresentable {
 
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
+            // The speaker is dark and its light needs a dark room, so the panel's glass stays dark too.
+            window?.appearance = NSAppearance(named: .darkAqua)
             if let observer { NotificationCenter.default.removeObserver(observer) }
             observer = window.map { window in
                 NotificationCenter.default.addObserver(

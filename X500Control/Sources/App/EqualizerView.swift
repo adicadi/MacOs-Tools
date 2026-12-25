@@ -60,9 +60,9 @@ struct CurveShape: Shape {
     }
 }
 
-/// The curve shows only while the speaker uses it. A sound mode replaces it, so the card folds
+/// The curve shows only while the speaker uses it. A sound mode replaces it, so the section folds
 /// down to the presets, which bring it back.
-struct EqualizerCard: View {
+struct EqualizerSection: View {
     let model: SpeakerModel
     @ViewState private var activeBand: Int?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -71,26 +71,18 @@ struct EqualizerCard: View {
 
     var body: some View {
         let accent = model.light?.swiftUI ?? .white
-        VStack(alignment: .leading, spacing: 9) {
-            HStack(spacing: 6) {
-                Text("Equalizer").font(.system(size: 12, weight: .semibold))
-                Spacer()
+        VStack(alignment: .leading, spacing: 8) {
+            SectionHeader("Equalizer") {
                 if let activeBand {
                     Text("\(Equalizer.label(for: Equalizer.bands[activeBand])) Hz  \(model.gains[activeBand], format: .number.precision(.fractionLength(1)).sign(strategy: .always(includingZero: false))) dB")
                         .font(.system(size: 11, weight: .medium).monospacedDigit())
                         .contentTransition(.numericText())
                         .transition(.opacity)
                 } else {
-                    if !model.isEqualizerActive {
-                        Text("Off")
-                            .font(.system(size: 10))
-                            .foregroundStyle(Theme.secondaryText)
-                            .transition(.opacity)
-                    }
+                    if !model.isEqualizerActive { Text("Off").detailStyle().transition(.opacity) }
                     unsavedAction
                 }
             }
-            .frame(height: 22)
             if model.isEqualizerActive {
                 editor(accent)
                     .animation(reduceMotion ? nil : .easeInOut(duration: 0.5), value: accent)
@@ -98,7 +90,6 @@ struct EqualizerCard: View {
             }
             presets
         }
-        .modifier(Card())
     }
 
     private func editor(_ accent: Color) -> some View {
@@ -112,13 +103,18 @@ struct EqualizerCard: View {
                         .fill(LinearGradient(colors: [accent.opacity(0.22), accent.opacity(0)], startPoint: .top, endPoint: .bottom))
                     CurveShape(gains: gains)
                         .stroke(accent, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
-                    ForEach(Equalizer.bands.indices, id: \.self) { index in
-                        Circle()
-                            .fill(.white)
-                            .frame(width: 7, height: 7)
-                            .scaleEffect(activeBand == index ? 1.9 : 1)
-                            .shadow(color: .black.opacity(0.5), radius: 2, y: 1)
-                            .position(CurveLayout.point(index, model.gains[index], in: size))
+                    GlassEffectContainer(spacing: 0) {
+                        ZStack {
+                            ForEach(Equalizer.bands.indices, id: \.self) { index in
+                                let isActive = activeBand == index
+                                // White at rest and glass while held, like the system's slider.
+                                Circle()
+                                    .fill(.white.opacity(isActive ? 0 : 1))
+                                    .frame(width: isActive ? 26 : 11, height: isActive ? 26 : 11)
+                                    .liquidGlass(isActive ? .clear : .identity, solid: .white, in: .circle)
+                                    .position(CurveLayout.point(index, model.gains[index], in: size))
+                            }
+                        }
                     }
                 }
                 .contentShape(.rect)
@@ -134,7 +130,7 @@ struct EqualizerCard: View {
             }
             .frame(height: 12)
             .font(.system(size: 9).monospacedDigit())
-            .foregroundStyle(Theme.secondaryText)
+            .foregroundStyle(.secondary)
         }
         .accessibilityRepresentation {
             VStack {
@@ -155,7 +151,7 @@ struct EqualizerCard: View {
                 path.addLine(to: CGPoint(x: size.width, y: y))
             }
         }
-        .stroke(.white.opacity(0.08), lineWidth: 1)
+        .stroke(.quaternary, lineWidth: 1)
     }
 
     private func drag(in size: CGSize) -> some Gesture {
@@ -175,6 +171,7 @@ struct EqualizerCard: View {
         guard model.gains[band] != gain else { return }
         var gains = model.gains
         gains[band] = gain
+        if gain == 0 { Haptics.snap() } else { Haptics.step() }
         model.setGains(gains)
     }
 
@@ -183,7 +180,7 @@ struct EqualizerCard: View {
             model.presets, selection: model.activePreset?.id, columns: 5, rowHeight: 36, radius: 12,
             tint: model.light?.swiftUI ?? .white,
             onSelect: { preset in withAnimation(motion) { model.apply(preset) } }
-        ) { preset, _ in
+        ) { preset in
             VStack(spacing: 4) {
                 Circle().fill((preset.light?.swiftUI ?? .gray)).frame(width: 8, height: 8)
                 Text(preset.name)
@@ -194,7 +191,7 @@ struct EqualizerCard: View {
             }
             .contextMenu {
                 if model.customPresets.contains(preset) {
-                    Button("Delete", role: .destructive) { withAnimation(motion) { model.delete(preset) } }
+                    Button("Delete", role: .destructive) { Haptics.tap(); withAnimation(motion) { model.delete(preset) } }
                 }
             }
         }
@@ -205,14 +202,15 @@ struct EqualizerCard: View {
         if !model.presets.contains(where: { $0.gains == model.gains }) {
             Group {
                 if model.isEqualizerActive {
-                    Button { withAnimation(motion) { model.saveCurrentPreset() } } label: {
+                    Button { Haptics.tap(); withAnimation(motion) { model.saveCurrentPreset() } } label: {
                         Label("Save", systemImage: "plus")
                     }
                 } else {
-                    Button("Last used") { withAnimation(motion) { model.setGains(model.gains) } }
+                    Button("Last used") { Haptics.tap(); withAnimation(motion) { model.setGains(model.gains) } }
                 }
             }
-            .buttonStyle(PressableStyle())
+            .buttonStyle(.glass)
+            .controlSize(.small)
             .transition(.scale.combined(with: .opacity))
         }
     }

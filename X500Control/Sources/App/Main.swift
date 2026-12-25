@@ -4,8 +4,8 @@ import SwiftUI
 enum Main {
     @MainActor static func main() {
         let arguments = CommandLine.arguments
-        if let index = arguments.firstIndex(of: "--render"), arguments.count > index + 1 {
-            Previews.render(to: URL(fileURLWithPath: arguments[index + 1]))
+        if let index = arguments.firstIndex(of: "--icon"), arguments.count > index + 1 {
+            AppIcon.render(to: URL(fileURLWithPath: arguments[index + 1]))
         } else if arguments.contains("--check") {
             SelfCheck.run()
         } else {

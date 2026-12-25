@@ -24,7 +24,7 @@ Needs macOS 26 or later on Apple silicon, and the Xcode Command Line Tools.
 
 Each equalizer preset has its own light color. Applying a preset sets both, and picking a color while a preset is active saves it with that preset. Choosing a sound mode turns the equalizer off and folds its card; tapping a preset brings it back.
 
-The sound mode and preset pickers are Liquid Glass selectors, tinted by the speaker's light. Tap a cell or drag the selector.
+The interface uses native Liquid Glass, following the skill in `.claude/skills/claude-liquid-glass` (from [zakisheriff/Claude-Liquid-Glass-Skill](https://github.com/zakisheriff/Claude-Liquid-Glass-Skill)). When Reduce Transparency is on in System Settings, custom glass becomes plain solid shapes. Controls also give trackpad haptics.
 
 Firmware updates are deliberately left out.
 
@@ -56,4 +56,4 @@ Packet framing was learned from [OpenSCQ30](https://github.com/Oppzippy/OpenSCQ3
 ## Diagnostics
 
     build/X500Control --check            # connect, print the speaker's status, exit
-    build/X500Control --render <folder>  # draw each screen to PNG
+    build/X500Control --icon <file>      # draw the app icon to a PNG

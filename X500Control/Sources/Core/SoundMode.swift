@@ -26,7 +26,7 @@ enum SoundMode: UInt8, Identifiable {
         case .dynamic: "Spatial Dynamic"
         case .signature: "Spatial Signature"
         case .anker: "Anker Signature, without spatial audio"
-        case .custom: "Your own equalizer, without spatial audio"
+        case .custom: "Your own equalizer"
         }
     }
 }

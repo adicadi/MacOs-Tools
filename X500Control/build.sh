@@ -18,10 +18,10 @@ mkdir -p build/AppIcon.iconset "$app/Contents/MacOS" "$app/Contents/Resources"
 cp Resources/Info.plist "$app/Contents/Info.plist"
 cp Resources/speaker.png "$app/Contents/Resources/"
 cp build/X500Control "$app/Contents/MacOS/"
-"$app/Contents/MacOS/X500Control" --render "$PWD/build/previews"
+"$app/Contents/MacOS/X500Control" --icon "$PWD/build/icon.png"
 for size in 16 32 128 256 512; do
-    sips -z $size $size build/previews/icon.png --out build/AppIcon.iconset/icon_${size}x${size}.png >/dev/null
-    sips -z $((size * 2)) $((size * 2)) build/previews/icon.png --out build/AppIcon.iconset/icon_${size}x${size}@2x.png >/dev/null
+    sips -z $size $size build/icon.png --out build/AppIcon.iconset/icon_${size}x${size}.png >/dev/null
+    sips -z $((size * 2)) $((size * 2)) build/icon.png --out build/AppIcon.iconset/icon_${size}x${size}@2x.png >/dev/null
 done
 iconutil -c icns build/AppIcon.iconset -o "$app/Contents/Resources/AppIcon.icns"
 codesign --force --sign - "$app"

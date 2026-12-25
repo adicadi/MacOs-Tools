@@ -2,7 +2,7 @@ import SwiftUI
 
 struct PanelView: View {
     let model: SpeakerModel
-    /// The colour wheel takes the equalizer's place, so the panel fits a MacBook Air's screen.
+    /// The colour wheel takes the equalizer's place, which keeps the panel short.
     @ViewState private var isLightOpen: Bool
     @ViewState private var isVisible = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -12,40 +12,38 @@ struct PanelView: View {
         _isLightOpen = ViewState(initialValue: isLightOpen)
     }
 
+    private var motion: Animation? { reduceMotion ? nil : Theme.spring }
+
     var body: some View {
-        VStack(spacing: 10) {
-            VStack(spacing: 5) {
-                SpeakerHero(
-                    mood: mood, color: model.light ?? LightColor(red: 255, green: 255, blue: 255),
-                    isAnimating: isVisible)
-                Text(model.name).font(.system(size: 17, weight: .semibold))
-                StatusPill(phase: model.phase, isPlaying: model.audio.isPlaying)
+        VStack(spacing: 18) {
+            VStack(spacing: 6) {
+                SpeakerHero(mood: mood, color: model.light ?? .white, isAnimating: isVisible)
+                Text(model.name).font(.system(size: 20, weight: .semibold))
+                StatusLine(model: model)
             }
             if model.phase == .connected {
-                VStack(spacing: 10) {
-                    StatsRow(model: model)
-                    if model.audio.isCallMode { callModeNotice }
-                    if model.audio.isAvailable { VolumeCard(model: model) }
-                    SoundModeCard(model: model)
-                    if model.light != nil { LightCard(model: model, isOpen: $isLightOpen) }
-                    if model.equalizer != nil, !isLightOpen {
-                        EqualizerCard(model: model).transition(.move(edge: .bottom).combined(with: .opacity))
+                Group {
+                    if model.audio.isAvailable { OutputSection(model: model) }
+                    SoundModeSection(model: model)
+                    if isLightOpen, model.light != nil {
+                        LightSection(model: model).transition(.opacity)
+                    } else if model.equalizer != nil {
+                        EqualizerSection(model: model).transition(.opacity)
                     }
                 }
-                .transition(.move(edge: .bottom).combined(with: .opacity))
+                .transition(.opacity)
             } else {
-                HelpCard(model: model).transition(.opacity)
+                HelpSection(model: model).transition(.opacity)
             }
-            footer
         }
-        .padding(14)
+        .padding(18)
+        .overlay(alignment: .top) { floatingControls.padding(14) }
         .frame(width: 340)
-        .foregroundStyle(.white)
-        .background(Theme.background)
+        .background { if model.phase == .connected, let light = model.light { Spill(color: light.swiftUI) } }
         .background(WindowVisibility(isVisible: $isVisible))
         .environment(\.colorScheme, .dark)
-        .animation(reduceMotion ? nil : Theme.spring, value: model.phase)
-        .animation(reduceMotion ? nil : Theme.spring, value: model.isEqualizerActive)
+        .animation(motion, value: model.phase)
+        .animation(motion, value: model.isEqualizerActive)
         .onChange(of: isVisible) { if isVisible { model.refresh() } }
     }
 
@@ -57,191 +55,176 @@ struct PanelView: View {
         }
     }
 
-    private var callModeNotice: some View {
-        Label("Call-quality audio: an app is using the speaker's microphone.", systemImage: "mic.fill")
-            .font(.system(size: 11))
-            .foregroundStyle(Theme.warning)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .modifier(Card())
-    }
-
-    private var footer: some View {
+    private var floatingControls: some View {
         HStack {
-            if let firmware = model.status?.firmware {
-                Text("Firmware \(firmware)").font(.system(size: 10)).foregroundStyle(Theme.secondaryText)
+            Menu {
+                if let firmware = model.status?.firmware { Section("Firmware \(firmware)") {} }
+                Button("Refresh") { Haptics.tap(); model.refresh() }.disabled(model.phase != .connected)
+                Button("Quit X500 Control") { NSApp.terminate(nil) }.keyboardShortcut("q")
+            } label: {
+                Image(systemName: "ellipsis").frame(width: 18, height: 18)
             }
+            .menuIndicator(.hidden)
+            .accessibilityLabel("More")
             Spacer()
-            Button("Quit") { NSApp.terminate(nil) }
-                .buttonStyle(PressableStyle())
-                .keyboardShortcut("q")
+            if model.phase == .connected, let light = model.light {
+                Button {
+                    Haptics.tap()
+                    withAnimation(motion) { isLightOpen.toggle() }
+                } label: {
+                    Image(systemName: isLightOpen ? "slider.vertical.3" : "lightbulb.fill")
+                        .foregroundStyle(isLightOpen ? .white : light.swiftUI)
+                        .contentTransition(.symbolEffect(.replace))
+                        .frame(width: 18, height: 18)
+                }
+                .help(isLightOpen ? "Back to the equalizer" : "Light color")
+                .accessibilityLabel(isLightOpen ? "Equalizer" : "Light color")
+            }
         }
+        .menuStyle(.button)
+        .buttonStyle(.glass)
+        .buttonBorderShape(.circle)
+        .controlSize(.large)
     }
 }
 
-private struct StatusPill: View {
-    let phase: SpeakerLink.Phase
-    let isPlaying: Bool
+/// The speaker's light falling on the panel, which gives the glass something real to bend.
+private struct Spill: View {
+    let color: Color
+
+    var body: some View {
+        RadialGradient(
+            colors: [color.opacity(0.14), color.opacity(0.05), color.opacity(0)],
+            center: UnitPoint(x: 0.5, y: 0.12), startRadius: 0, endRadius: 430)
+            .animation(.easeInOut(duration: 0.6), value: color)
+            .accessibilityHidden(true)
+    }
+}
+
+private struct StatusLine: View {
+    let model: SpeakerModel
 
     var body: some View {
         HStack(spacing: 6) {
             Circle().fill(color).frame(width: 7, height: 7)
             Text(text).contentTransition(.opacity)
+            if let battery {
+                Text("·")
+                Image(systemName: symbol(battery)).foregroundStyle(battery <= 20 && !model.isCharging ? Theme.warning : .secondary)
+                Text("\(battery)%").monospacedDigit().contentTransition(.numericText())
+            }
         }
-        .font(.system(size: 11, weight: .medium))
-        .foregroundStyle(Theme.secondaryText)
+        .font(.system(size: 12))
+        .foregroundStyle(.secondary)
         .animation(.easeInOut(duration: 0.3), value: text)
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(battery.map { "\(text), battery \($0) percent\(model.isCharging ? ", charging" : "")" } ?? text)
+    }
+
+    private var battery: Int? {
+        model.phase == .connected ? model.batteryLevel.map { $0 * 100 / SpeakerStatus.batterySteps } : nil
+    }
+
+    private func symbol(_ battery: Int) -> String {
+        if model.isCharging { return "battery.100percent.bolt" }
+        return switch battery {
+        case ..<10: "battery.0percent"
+        case ..<35: "battery.25percent"
+        case ..<65: "battery.50percent"
+        case ..<90: "battery.75percent"
+        default: "battery.100percent"
+        }
     }
 
     private var text: String {
-        switch phase {
+        switch model.phase {
         case .starting, .connecting: "Connecting…"
         case .permissionDenied: "Bluetooth access needed"
         case .bluetoothOff: "Bluetooth is off"
         case .notPaired: "Not paired"
         case .disconnected: "Not connected"
         case .failed: "Couldn't connect"
-        case .connected: isPlaying ? "Connected · Playing" : "Connected"
+        case .connected: model.audio.isPlaying ? "Playing" : "Connected"
         }
     }
 
     private var color: Color {
-        switch phase {
+        switch model.phase {
         case .connected: .green
-        case .starting, .connecting: Color.white
+        case .starting, .connecting: .white
         case .permissionDenied, .failed: Theme.warning
         default: .gray
         }
     }
 }
 
-private struct StatsRow: View {
+/// Volume, and a way to bring the Mac's sound here when it plays somewhere else.
+private struct OutputSection: View {
     let model: SpeakerModel
 
     var body: some View {
-        HStack(spacing: 10) {
-            BatteryGauge(level: model.batteryLevel, isCharging: model.isCharging)
-            VStack(alignment: .leading, spacing: 3) {
-                Text("Sound output").font(.system(size: 10)).foregroundStyle(Theme.secondaryText)
-                if !model.audio.isAvailable {
-                    Text("Not available").font(.system(size: 13, weight: .semibold))
-                } else if model.audio.isDefault {
-                    Text("This speaker").font(.system(size: 13, weight: .semibold))
-                } else {
-                    Button("Play here") { model.makeDefaultOutput() }.buttonStyle(PressableStyle(isProminent: true))
+        VStack(spacing: 12) {
+            if !model.audio.isDefault {
+                Button {
+                    Haptics.tap()
+                    model.makeDefaultOutput()
+                } label: {
+                    Label("Play sound here", systemImage: "hifispeaker.fill").frame(maxWidth: .infinity)
                 }
+                .buttonStyle(.glassProminent)
+                .controlSize(.large)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .frame(height: 40)
-            .modifier(Card())
+            if model.audio.isCallMode {
+                Label("Call-quality audio: an app is using the speaker's microphone.", systemImage: "mic.fill")
+                    .font(.system(size: 11))
+                    .foregroundStyle(Theme.warning)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            Slider(value: Binding(get: { model.audio.volume ?? 0 }, set: setVolume), in: 0...1) {
+                Text("Volume")
+            } minimumValueLabel: {
+                Image(systemName: "speaker.fill")
+            } maximumValueLabel: {
+                Image(systemName: "speaker.wave.3.fill")
+            }
+            .labelsHidden()
+            .tint(.white)
+            .foregroundStyle(.secondary)
+            .disabled(model.audio.volume == nil)
+            .help("Volume \(Int(((model.audio.volume ?? 0) * 100).rounded()))%")
         }
+    }
+
+    private func setVolume(_ value: Double) {
+        if Int(value * 10) != Int((model.audio.volume ?? 0) * 10) { Haptics.step() }
+        model.setVolume(value)
     }
 }
 
-private struct BatteryGauge: View {
-    let level: Int?
-    let isCharging: Bool
-    @ViewState private var shown = 0.0
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    private var target: Double { Double(level ?? 0) / Double(SpeakerStatus.batterySteps) }
-
-    var body: some View {
-        HStack(spacing: 10) {
-            ZStack {
-                Circle().stroke(.white.opacity(0.12), lineWidth: 5)
-                Circle()
-                    .trim(from: 0, to: shown)
-                    .stroke(target <= 0.2 ? AnyShapeStyle(Theme.warning) : AnyShapeStyle(Theme.fill),
-                            style: StrokeStyle(lineWidth: 5, lineCap: .round))
-                    .rotationEffect(.degrees(-90))
-                Image(systemName: isCharging ? "bolt.fill" : "battery.100percent")
-                    .font(.system(size: 11, weight: .bold))
-                    .contentTransition(.symbolEffect(.replace))
-            }
-            .frame(width: 38, height: 38)
-            VStack(alignment: .leading, spacing: 3) {
-                Text(isCharging ? "Charging" : "Battery").font(.system(size: 10)).foregroundStyle(Theme.secondaryText)
-                Text(level == nil ? "–" : "\(Int(target * 100))%")
-                    .font(.system(size: 15, weight: .semibold).monospacedDigit())
-                    .contentTransition(.numericText())
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .frame(height: 40)
-        .modifier(Card())
-        .onAppear { fill() }
-        .onChange(of: level) { fill() }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(isCharging ? "Battery, charging" : "Battery")
-        .accessibilityValue(level == nil ? "Unknown" : "\(Int(target * 100)) percent")
-    }
-
-    private func fill() {
-        withAnimation(reduceMotion ? nil : .spring(response: 0.9, dampingFraction: 0.75)) { shown = target }
-    }
-}
-
-private struct VolumeCard: View {
-    let model: SpeakerModel
-
-    var body: some View {
-        let volume = model.audio.volume ?? 0
-        HStack(spacing: 10) {
-            Image(systemName: "speaker.wave.3.fill", variableValue: volume)
-                .font(.system(size: 13))
-                .frame(width: 22)
-            GeometryReader { proxy in
-                ZStack(alignment: .leading) {
-                    Capsule().fill(.white.opacity(0.12))
-                    Capsule().fill(Theme.fill).frame(width: max(14, proxy.size.width * volume))
-                }
-                .contentShape(.rect)
-                .gesture(DragGesture(minimumDistance: 0).onChanged { value in
-                    model.setVolume(min(max(value.location.x / proxy.size.width, 0), 1))
-                })
-            }
-            .frame(height: 14)
-            Text("\(Int((volume * 100).rounded()))%")
-                .font(.system(size: 11, weight: .medium).monospacedDigit())
-                .contentTransition(.numericText())
-                .frame(width: 34, alignment: .trailing)
-        }
-        .animation(.interactiveSpring, value: volume)
-        .modifier(Card())
-        .disabled(model.audio.volume == nil)
-        .accessibilityRepresentation {
-            Slider(value: Binding(get: { volume }, set: { model.setVolume($0) }), in: 0...1) { Text("Volume") }
-        }
-    }
-}
-
-private struct HelpCard: View {
+private struct HelpSection: View {
     let model: SpeakerModel
 
     var body: some View {
         VStack(spacing: 10) {
             Text(message)
-                .font(.system(size: 12))
-                .foregroundStyle(Theme.secondaryText)
+                .font(.system(size: 13))
+                .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
             switch model.phase {
             case .permissionDenied:
                 Button("Open Privacy Settings") { open("com.apple.preference.security?Privacy_Bluetooth") }
-                    .buttonStyle(PressableStyle(isProminent: true))
             case .bluetoothOff, .notPaired:
                 Button("Open Bluetooth Settings") { open("com.apple.BluetoothSettings") }
-                    .buttonStyle(PressableStyle(isProminent: true))
             case .disconnected, .failed:
-                Button(model.phase == .failed ? "Try Again" : "Connect") { model.connect() }
-                    .buttonStyle(PressableStyle(isProminent: true))
+                Button(model.phase == .failed ? "Try Again" : "Connect") { Haptics.tap(); model.connect() }
             case .starting, .connecting, .connected:
                 EmptyView()
             }
         }
+        .buttonStyle(.glassProminent)
+        .controlSize(.large)
         .frame(maxWidth: .infinity)
-        .modifier(Card())
     }
 
     private var message: String {
@@ -256,6 +239,7 @@ private struct HelpCard: View {
     }
 
     private func open(_ pane: String) {
+        Haptics.tap()
         if let url = URL(string: "x-apple.systempreferences:\(pane)") { NSWorkspace.shared.open(url) }
     }
 }
