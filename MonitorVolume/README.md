@@ -9,7 +9,9 @@ A menu bar app that gives a monitor's speakers a working volume control on the M
 
 Needs macOS 26 or later and the Xcode Command Line Tools. The app asks for one permission, **System Audio Recording**, to pass the sound through itself. Nothing is recorded or saved.
 
-Shortcuts: Control-Option-Up and Control-Option-Down change the volume, Control-Option-M mutes. They need no permission. The real volume keys are left alone on purpose: catching them needs Accessibility, which on macOS 27 gives an app access to all data on the Mac.
+The keyboard's volume keys work, including Fn combinations that send the same signals. Control-Option-Up, Control-Option-Down and Control-Option-M do the same, and Command works in place of Option for keyboards with the two swapped.
+
+None of this needs a permission. Catching volume keys directly needs Accessibility, which on macOS 27 gives an app access to all data on the Mac. Instead, while the app controls the volume, it has macOS turn the volume keys into F18, F19 and F20 (`UserKeyMapping`) and registers those as shortcuts. For other outputs, and after quitting, the keys are normal again. After a crash they stay remapped until the app is opened again or the Mac restarts.
 
 The app is signed without a certificate, so macOS asks again after every rebuild. If the permission looks on but doesn't work, remove the app from that list in System Settings and add it again.
 

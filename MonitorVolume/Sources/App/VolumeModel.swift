@@ -17,7 +17,9 @@ final class VolumeModel {
     @ObservationIgnored var onKeyPress: () -> Void = {}
     @ObservationIgnored private let source = Outputs()
     @ObservationIgnored private let shortcuts = Shortcuts()
-    @ObservationIgnored private(set) var engine: VolumeEngine?
+    @ObservationIgnored private let volumeKeys = VolumeKeyRemap()
+    /// Without an engine macOS handles the volume keys itself.
+    @ObservationIgnored private(set) var engine: VolumeEngine? { didSet { volumeKeys.setActive(engine != nil) } }
     @ObservationIgnored private var engineRate = 0.0
 
     /// Whether the slider does anything right now.
@@ -35,6 +37,7 @@ final class VolumeModel {
         source.start()
         shortcuts.onPress = { [weak self] action in MainActor.assumeIsolated { self?.perform(action) } }
         hasShortcuts = shortcuts.start()
+        volumeKeys.start()
         refresh()
         if permission == .undecided, current?.needsEngine == true { requestPermission() }
     }
@@ -42,6 +45,7 @@ final class VolumeModel {
     func stop() {
         shortcuts.stop()
         engine = nil
+        volumeKeys.stop()
     }
 
     /// Picks up changes macOS doesn't announce, such as access given in System Settings.

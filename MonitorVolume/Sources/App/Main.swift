@@ -37,6 +37,7 @@ struct MonitorVolumeApp: App {
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let model = VolumeModel()
     private lazy var overlay = LevelOverlay(model: model)
+    private var quitSignal: DispatchSourceSignal?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         // Two copies would each capture and mute the other's sound.
@@ -44,6 +45,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if copies.contains(where: { $0 != .current }) { exit(0) }
         model.onKeyPress = { [weak self] in self?.overlay.show() }
         model.start()
+        // Quit properly when told to by `kill`, so the volume keys are given back.
+        signal(SIGTERM, SIG_IGN)
+        quitSignal = DispatchSource.makeSignalSource(signal: SIGTERM, queue: .main)
+        quitSignal?.setEventHandler { NSApp.terminate(nil) }
+        quitSignal?.resume()
     }
 
     func applicationWillTerminate(_ notification: Notification) { model.stop() }
