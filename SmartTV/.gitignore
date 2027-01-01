@@ -1,0 +1,21 @@
+# macOS
+.DS_Store
+xcuserdata/
+DerivedData/
+build/
+
+# Android
+AndroidRemote/.gradle/
+AndroidRemote/local.properties
+AndroidRemote/**/build/
+AndroidRemote/.idea/
+*.apk
+*.iml
+
+# Release signing — never commit the keystore or its passwords.
+AndroidRemote/*.jks
+AndroidRemote/*.keystore
+AndroidRemote/keystore.properties
+
+# Release build output
+dist/
