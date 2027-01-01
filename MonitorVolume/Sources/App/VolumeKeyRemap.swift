@@ -14,7 +14,6 @@ final class VolumeKeyRemap {
         [source: 0xC_0000_0000 | $0.0, destination: 0x7_0000_0000 | $0.1]
     }
 
-    private let client = IOHIDEventSystemClientCreateSimpleClient(kCFAllocatorDefault)
     private var port: IONotificationPortRef?
     private var arrivals: io_iterator_t = 0
     private var isActive = false
@@ -50,6 +49,8 @@ final class VolumeKeyRemap {
 
     /// Adds or removes this app's entries and keeps any others.
     private func apply() {
+        // A client only lists the keyboards that were connected when it was created, so make a new one each time.
+        let client = IOHIDEventSystemClientCreateSimpleClient(kCFAllocatorDefault)
         for service in IOHIDEventSystemClientCopyServices(client) as? [IOHIDServiceClient] ?? [] {
             guard IOHIDServiceClientConformsTo(service, 1, 6) != 0 || IOHIDServiceClientConformsTo(service, 0xC, 1) != 0 else { continue }
             let current = IOHIDServiceClientCopyProperty(service, Self.property) as? [[String: Int]] ?? []
