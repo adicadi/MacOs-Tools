@@ -24,11 +24,11 @@ Needs macOS 26 or later on Apple silicon, and the Xcode Command Line Tools.
 
 Each equalizer preset has its own light color. Applying a preset sets both, and picking a color while a preset is active saves it with that preset. Choosing a sound mode turns the equalizer off and folds its card; tapping a preset brings it back.
 
-The interface uses native Liquid Glass, following the skill in `.claude/skills/claude-liquid-glass` (from [zakisheriff/Claude-Liquid-Glass-Skill](https://github.com/zakisheriff/Claude-Liquid-Glass-Skill)). When Reduce Transparency is on in System Settings, custom glass becomes plain solid shapes. Controls also give trackpad haptics.
+The interface uses native Liquid Glass, following [zakisheriff/Claude-Liquid-Glass-Skill](https://github.com/zakisheriff/Claude-Liquid-Glass-Skill). When Reduce Transparency is on in System Settings, custom glass becomes plain solid shapes. Controls also give trackpad haptics.
 
 Firmware updates are deliberately left out.
 
-`Resources/speaker.png` is cut out from Anker's product photo. It is here for personal use, so replace it before sharing the app.
+The speaker photo is not included, so a fresh copy of the app shows a plain speaker symbol. To use your own photo, save a cutout with a transparent background as `Resources/speaker.png`, 620 by 680 pixels, and build again. If the light doesn't line up with the speaker, adjust `Photo.cover` in `SpeakerHero.swift`.
 
 ## Protocol notes
 

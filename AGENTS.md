@@ -37,7 +37,7 @@ Tools are independent. None may import or build from another tool's folder.
 
 - Swift and SwiftUI with Apple's frameworks only. Ask before adding a dependency.
 - New tools build with `swiftc` from a `build.sh`, because the owner's Mac has only the Command Line Tools, not Xcode. Target `arm64-apple-macosx26.0`.
-- Use native Liquid Glass for the interface. The guide is `X500Control/.claude/skills/claude-liquid-glass/SKILL.md`. It is written for iOS, so adapt it. Check the result with Reduce Transparency both on and off, and respect Reduce Motion.
+- Use native Liquid Glass for the interface. The guide is [Claude-Liquid-Glass-Skill](https://github.com/zakisheriff/Claude-Liquid-Glass-Skill); the owner's Mac has a copy in `X500Control/.claude/skills`, which git ignores. It is written for iOS, so adapt it. Check the result with Reduce Transparency both on and off, and respect Reduce Motion.
 - `LiquidPicker.swift` and `Haptics.swift` are identical copies in `MonitorVolume` and `X500Control`. Reuse them by copying. If you fix a bug in one copy, fix the other.
 - `Main.swift` handles command line flags before starting the app. `--icon <file>` draws the app icon and `build.sh` depends on it. `--check` tests against real hardware, and its arguments differ between tools.
 - Keep comments short, and use them for reasons the code can't show.
@@ -55,6 +55,6 @@ Tools are independent. None may import or build from another tool's folder.
 - Work on `main`. Keep each commit to one tool where you can, with a short message that says what changed for the user.
 - Don't add AI co-author or "generated with" lines to commits or pull requests.
 - Never commit signing keys, passwords, `local.properties` or build output. SmartTV's `release.jks` and `keystore.properties` exist only on the owner's Mac. Losing the key means the Android remote can't be updated in place.
-- Keep the repo private. `X500Control/Resources/speaker.png` is Anker's photo.
+- The repo is public. Never commit images, code or text from others unless their license allows it. `X500Control/Resources/speaker.png` is Anker's photo and the Liquid Glass skill has no license, so git ignores both. Don't force-add them.
 - Tag releases as `toolname-v1.2.3`, for example `smarttv-v1.0.0`.
 - `git log -- ToolName/` shows a tool's full history, including from before it moved here.

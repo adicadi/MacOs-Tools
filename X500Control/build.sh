@@ -16,7 +16,8 @@ build/tests
 rm -rf build/AppIcon.iconset "$app"
 mkdir -p build/AppIcon.iconset "$app/Contents/MacOS" "$app/Contents/Resources"
 cp Resources/Info.plist "$app/Contents/Info.plist"
-cp Resources/speaker.png "$app/Contents/Resources/"
+# The photo is not in the repo. Without it the app shows a speaker symbol.
+if [[ -f Resources/speaker.png ]]; then cp Resources/speaker.png "$app/Contents/Resources/"; fi
 cp build/X500Control "$app/Contents/MacOS/"
 "$app/Contents/MacOS/X500Control" --icon "$PWD/build/icon.png"
 for size in 16 32 128 256 512; do

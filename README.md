@@ -62,7 +62,3 @@ The apps are signed without a certificate. After a rebuild, macOS can ask for a 
 ## Adding a tool
 
 Every new Mac tool goes in this repo, in its own folder, with a row in the table above and a section like the ones here. [AGENTS.md](AGENTS.md) has the full conventions, written for AI coding tools and useful for people too.
-
-## Before making this repo public
-
-`X500Control/Resources/speaker.png` is cut out from Anker's product photo and is also in the git history. Replace it and remove it from the history first.
